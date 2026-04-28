@@ -1,0 +1,22 @@
+slots:
+  coder:
+    coupling: in_process
+    module: stubs
+    function: build_a
+    shape: text
+  generalist:
+    coupling: in_process
+    module: stubs
+    function: build_b
+    shape: text
+
+edges:
+  - { from: input, to: coder }
+  - { from: input, to: generalist }
+  - { from: coder, to: output }
+  - { from: generalist, to: output }
+
+supervisor:
+  routes:
+    - { match: "code|debug",  to: coder }
+    - { match: ".*",          to: generalist }

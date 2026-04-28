@@ -1,0 +1,82 @@
+package_name:
+    type: str
+    placeholder: my-orchestrator
+    help: Name of the Python package.
+
+project_slug:
+    type: str
+    default: "{{ package_name.lower().replace(' ', '_').replace('_','-') }}"
+    when: false
+
+project_slug_underscore:
+    type: str
+    default: "{{ project_slug.replace('-','_') }}"
+    when: false
+
+project_description:
+    type: str
+    help: Description of the project.
+    default: "A multi-agent orchestrator that wires up to N agents from any of the bravetux templates."
+
+github_username:
+    type: str
+    help: GitHub username or organization name.
+
+framework_name:
+    type: str
+    default: "Multi-Agent Orchestrator"
+    when: false
+
+agent_count:
+    type: int
+    help: How many agent slots to scaffold initially. Default 6, no upper limit. You can add more in flow.yaml later.
+    default: 6
+    validator: "{% if agent_count < 1 %}agent_count must be >= 1{% endif %}"
+
+coupling:
+    type: str
+    help: How agent slots talk to the orchestrator.
+    choices:
+        - in_process
+        - http
+    default: in_process
+
+flow_pattern:
+    type: str
+    help: Selects which example flow.yaml ships. The DAG executor handles all four.
+    choices:
+        - sequential
+        - parallel
+        - supervisor
+        - dag
+    default: sequential
+
+llm_provider:
+    type: str
+    help: LLM provider for the supervisor agent (only used when flow_pattern=supervisor or you add a supervisor block to flow.yaml).
+    choices:
+        - anthropic
+        - openai
+    default: anthropic
+
+_subdirectory: python-template
+_templates_suffix: ""
+
+_exclude:
+    - "**/.git"
+    - "**/.DS_Store"
+
+_message_after_copy: |
+    Project "{{ project_slug }}" created.
+
+    Scaffolded {{ agent_count }} agent slots, coupling={{ coupling }}, flow_pattern={{ flow_pattern }}.
+
+    Next steps:
+        cd {{ project_slug }}
+        cp .env.example .env
+        make install
+        # Edit flow.yaml to point each slot at a real agent (module or url).
+        make validate
+        make run input="hello"
+
+_min_copier_version: "9.0.0"

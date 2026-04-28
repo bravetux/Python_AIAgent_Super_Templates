@@ -1,0 +1,69 @@
+# Example flow.yaml — scaffolded with {{ agent_count }} slots, pattern={{ flow_pattern }}, coupling={{ coupling }}.
+# Replace `module:` / `url:` values with your real agent projects.
+# Add or remove slots freely — the DAG executor scales to any count.
+
+slots:
+{%- for i in range(1, agent_count + 1) %}
+  agent_{{ i }}:
+{%- if coupling == "in_process" %}
+    coupling: in_process
+    module: my_agent_{{ i }}             # python module that exposes `function` below
+    function: build_orchestrator    # zero-arg, returns Callable[[str], str]
+{%- else %}
+    coupling: http
+    url: http://localhost:{{ 8000 + i }}/chat/stream  # any service speaking the Vercel AI SDK Data Stream protocol
+{%- endif %}
+    shape: text                     # text | retrieval | tool_call | audio
+{%- endfor %}
+
+edges:
+{%- if flow_pattern == "sequential" %}
+  # Sequential pipeline: input -> agent_1 -> agent_2 -> ... -> output
+  - { from: input, to: agent_1 }
+{%- for i in range(1, agent_count) %}
+  - { from: agent_{{ i }}, to: agent_{{ i + 1 }} }
+{%- endfor %}
+  - { from: agent_{{ agent_count }}, to: output }
+{%- elif flow_pattern == "parallel" %}
+  # Parallel fan-out: input -> {agent_1, agent_2, ...} -> reducer (last slot)
+{%- for i in range(1, agent_count) %}
+  - { from: input, to: agent_{{ i }} }
+  - { from: agent_{{ i }}, to: agent_{{ agent_count }} }
+{%- endfor %}
+  - { from: agent_{{ agent_count }}, to: output }
+{%- elif flow_pattern == "supervisor" %}
+  # Supervisor routes input to exactly one of the workers, whose output is returned.
+  # The supervisor block below decides which slot fires.
+{%- for i in range(1, agent_count + 1) %}
+  - { from: input, to: agent_{{ i }} }
+  - { from: agent_{{ i }}, to: output }
+{%- endfor %}
+{%- elif flow_pattern == "dag" %}
+  # Arbitrary DAG. This default fans out to a couple of workers, joins them,
+  # then runs a finalizer. Edit freely.
+  - { from: input, to: agent_1 }
+{%- if agent_count >= 2 %}
+  - { from: input, to: agent_2 }
+{%- endif %}
+{%- if agent_count >= 3 %}
+  - { from: agent_1, to: agent_3 }
+  - { from: agent_2, to: agent_3 }
+{%- endif %}
+{%- if agent_count >= 4 %}
+{%- for i in range(4, agent_count + 1) %}
+  - { from: agent_{{ i - 1 }}, to: agent_{{ i }} }
+{%- endfor %}
+{%- endif %}
+  - { from: agent_{{ agent_count }}, to: output }
+{%- endif %}
+
+{%- if flow_pattern == "supervisor" %}
+
+supervisor:
+  # First matching regex (case-insensitive) wins. The `.*` fallback should be last.
+  routes:
+{%- for i in range(1, agent_count) %}
+    - { match: "TODO_pattern_{{ i }}", to: agent_{{ i }} }
+{%- endfor %}
+    - { match: ".*", to: agent_{{ agent_count }} }
+{%- endif %}

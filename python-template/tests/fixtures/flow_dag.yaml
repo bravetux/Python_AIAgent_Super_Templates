@@ -1,0 +1,23 @@
+slots:
+  agent_a:
+    coupling: in_process
+    module: stubs
+    function: build_a
+    shape: text
+  agent_b:
+    coupling: in_process
+    module: stubs
+    function: build_b
+    shape: text
+  agent_c:
+    coupling: in_process
+    module: stubs
+    function: build_z
+    shape: text
+
+edges:
+  - { from: input,   to: agent_a }
+  - { from: input,   to: agent_b }
+  - { from: agent_a, to: agent_c }
+  - { from: agent_b, to: agent_c }
+  - { from: agent_c, to: output }
